@@ -1,0 +1,32 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "fracton-erasure"
+version = "0.1.0.dev0"
+description = "Exact erasure of CSS codes: how fracton codes lose their logical qubits collectively, by incremental GF(2) elimination"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+authors = [{ name = "Liuke Lyu" }]
+dependencies = ["numpy>=1.24", "scipy>=1.10"]
+
+[project.optional-dependencies]
+examples = ["matplotlib"]
+dev = ["pytest>=7", "ruff>=0.5", "matplotlib"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fracton_erasure"]
+
+[tool.pytest.ini_options]
+markers = ["slow: tens of seconds each (run with -m slow)"]
+addopts = "-m 'not slow'"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E741"]
