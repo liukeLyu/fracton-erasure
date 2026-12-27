@@ -1,62 +1,83 @@
 # fracton-erasure
 
-*Why I built this.* [to be written by the author]
+Companion to *Fracton memories lose their logical qubits collectively under erasure*.
 
-Exact optimal (maximum-likelihood) decoding of the quantum erasure channel for CSS codes on a 3D torus: erase qubits one by one in a random order and count, after every erasure, how many logical qubits are lost. The code covers the X-cube, checkerboard and Haah fracton codes, with the 3D toric code and stacks of 2D toric codes as controls. Each count is a GF(2) rank, and two incremental Gaussian eliminations give the whole curve in one pass. It is checked against the known numbers of logical qubits, dense ranks, brute-force ground-state counting, and exact identities (tests below).
+How many more physical qubits must disappear before a memory loses its next logical qubit? Near half-loss at $L=64$, the X-cube loses roughly one logical qubit every two erasures. A stack of independent toric codes needs about 177 erasures per loss. This repository connects those rates to the freezing of spin products in the dual classical models.
 
-## Quick start
+## Redraw the paper figures
+
+From the repository root with Python 3.10 or later, run
+
+```bash
+python -m pip install -e ".[dev]"
+python figures/plot.py
+```
+
+This writes `fig1.pdf`, `fig2.pdf`, `fig3.pdf` and `figS1.pdf` under `figures/`. The manuscript used Matplotlib 3.10.8. Other releases can change font metrics. All plot inputs are included as numeric NumPy arrays. The plotter recomputes the cascade statistics from individual samples.
+
+## Run a fresh simulation
 
 ```python
 import numpy as np
-from fracton_erasure import xcube, random_loss_curve, loss_points, ramp
+import fracton_erasure as fe
 
-code = xcube(8)                       # X-cube on an 8 x 8 x 8 torus: n = 1536 qubits, k = 45 logical qubits
-curve = random_loss_curve(code, np.random.default_rng(0))
-curve.k_lost                          # k_lost[N] = logical qubits lost after the first N erasures, N = 0..n
-loss_points(curve.k_lost, curve.k, [0.25, 0.5, 0.75])   # [526, 552, 581]: N at which 1/4, 1/2, 3/4 of k are lost
-ramp(curve)                           # (R, W) = (2.44, 0.036)
+code = fe.xcube(8)
+curve = fe.random_loss_curve(code, np.random.default_rng(0))
+print(fe.loss_points(curve.k_lost, curve.k, [0.25, 0.5, 0.75]))  # [526, 552, 581]
+print(fe.loss_rate([curve]))                                  # 0.409...
+bits = fe.entropy_bits(code, curve)
+first = np.searchsorted(curve.k_lost, 1)
+print(bits[first - 1] / bits[0])  # fraction remaining just before the first Z loss
 ```
 
-The X-cube loses half of its 45 logical qubits within 55 erasures, about 2.4 erasures per logical qubit, at an erased fraction of about 0.36. For contrast, a stack of 8 independent toric-code layers (`toric_layers(8)`, k = 16) needs 122 erasures to lose half of its logical qubits (R = 15.25), because each layer fails at its own random point. Its R grows with L, while the X-cube's stays near 2:
+The curve counts independent Z logical operators supported on the erased qubits. Z cycles commute with every X check, and cycles differing by a stabilizer represent the same logical action. Two incremental binary rank calculations give the whole curve. The X count follows from the Z count on the complementary set.
 
 ```bash
-python examples/quickstart.py      # a few seconds: R at two sizes for both codes, and one curve of each
+python examples/quickstart.py
+python scripts/reproduce.py
+python scripts/reproduce.py rate first_loss --size 8 --samples 40 --workers 2
+python -m pytest                       # fast tests
+python -m pytest -o addopts=""         # include larger numerical checks
 ```
 
-## What it computes
+The default driver uses 16 samples per measurement at small sizes. Widths, entropy and cascade ordering have substantial finite-size effects. The paper's larger runs used separate optimized calculations. The included plot inputs cover the joined surface-code control as well, for which this package has no simulator.
 
-**Lost logical qubits.** For a CSS code with check matrices H_X and H_Z, the number of independent Z-type logical operators supported on an erased set E is (Delfosse and Zémor)
+| Measurement | Driver argument | Convention |
+|---|---|---|
+| Fig. 1 and Table S1 | `rate`, `cnot` | $r=(k/2)/\langle N_{3/4}-N_{1/4}\rangle$ at fixed size. CNOT circuits of depths 2 and 4 couple adjacent layers. |
+| Half-loss point | `threshold` | Interpolate the crossing of the sample-averaged loss curve. |
+| Fig. 2 and supplement | `rate_jump`, `cascade` | The jump estimator centers on 10% loss. Panel (a) displays profiles centered on half-loss. Panel (b) orders the four largest local drops by time and divides by the plateau difference. |
+| Dual entropy | `entropy` | Number of X checks minus rank on the erased columns, in bits. |
+| Fig. 3 | `boundary` | Measure the free and fixed probabilities on the same open box at the threshold. |
+| Fig. S1 | `first_loss` | Take the earlier sector separately at first loss and half-loss. Report the gap in units of $k/n$. |
 
-$$k_{\rm lost}(E) = |E| - \mathrm{rank}\, H_X|_E - \mathrm{rank}\, H_Z + \mathrm{rank}\, H_Z|_{E^c},$$
+For existing scripts, `ramp(curve)` returns the single-sample inverse rate and window width in erased fraction. The driver accepts `ramp` and `single` as aliases for `rate` and `cascade`.
 
-where H|_E keeps the columns of H in E and E^c is the set of clean qubits. Optimal decoding recovers all other logical information. For nested sets E_N (the first N qubits of an order), `prefix_ranks` reduces each new column against the basis built so far, so a forward pass gives rank H_X|_{E_N} for every N and a pass over the reversed order gives rank H_Z|_{E_N^c} for every N (`loss_curve`). The X-type count follows from k^X_lost(E) = k − k_lost(E^c) (Haah and Preskill; `x_type_loss`).
+## Fluctuations and the boundary test
 
-**Ramp and window.** With N_f the first N at which a fraction f of the k logical qubits is lost,
+`conditional_rate_curve` gives the fluctuating fraction $A(E)$ among clean qubits. It equals the mean ground-state variance of their spin products. A fluctuating product costs one bit of entropy when its coupling is switched on. The logical loss increment also depends on the complementary rank change, through $1-a-b$.
 
-$$R = \frac{N_{3/4} - N_{1/4}}{k/2}, \qquad W = \frac{N_{3/4} - N_{1/4}}{n}.$$
+To scan the same X-cube boxes at several probabilities as in Fig. 3(b), reuse each vector of uniform draws.
 
-R ≥ 1 is the number of erased qubits per lost logical qubit in the middle of the loss and W the loss window in erased fraction (`ramp`). If the logical qubits were lost independently, R would grow with L; a bounded R with k ∝ L and n ∝ L³ means W ∝ L⁻². `half_loss_threshold` gives the threshold p_c, the erased fraction at which the sample-averaged k_lost/k reaches 1/2.
-
-**Rates.** Each erasure does exactly one of three things: it adds an independent constraint on the erased set (a = 1, rank H_X|_E rises), removes one on the clean set (b = 1, rank H_Z|_{E^c} falls), or loses a logical qubit. So k_lost rises by 1 − a − b ∈ {0, 1}, and R = 1/(1 − ⟨a + b⟩) with the average taken inside the loss window. `LossCurve.a` and `LossCurve.b` hold the rates along the order, and `rate_step` measures the drop of a where the window opens.
-
-**Spin-model reading.** Put an Ising spin on each X-check. Erasing a qubit switches on the coupling among the spins of the checks that act on it (the standard map from codes to statistical models: Dennis, Kitaev, Landahl and Preskill; Chubb and Flammia). Then rank H_X|_E is the number of spins minus log₂ of the number of ground states, as for diluted p-spin (XORSAT) models at zero temperature (Mézard, Ricci-Tersenghi and Zecchina). For the X-cube the spins sit on the L³ cubes and the four cubes around an erased edge are coupled, the plaquette Ising model dual to the X-cube (Vijay, Haah and Fu):
-
-$$\mathrm{rank}\, H_X|_E = L^3 - \log_2 \Omega(E),$$
-
-with Ω(E) the number of ground states of H = −Σ_{e∈E} σ₁σ₂σ₃σ₄ (checked by brute force at L = 2 in the tests). The rate a is minus the slope of this zero-temperature entropy per added plaquette. For the 3D toric code, rank H_X|_E is the number of vertices minus the number of clusters of erased edges, i.e. bond percolation.
-
-**Single erasures.** `conditional_rate_curve` gives the exact conditional rate A(E_N), the fraction of clean qubits whose erasure would raise rank H_X|_{E_N}, at every N of a window. It keeps a basis of the left kernel of H_X|_E (the spin flips that leave every erased coupling satisfied) and updates it with each erasure. `single_erasure_drops` then shows how much of the drop of A each single erasure carries.
-
-**Codes** (`codes.py`, each with its source and known k in the docstring): `xcube` (n = 3L³, k = 6L − 3), `checkerboard` (n = L³, L even, k = 6L − 6), `haah` (Haah's cubic code, n = 2L³, k = 4L − 2 at L = 2^m, general L from Haah's table in `haah_k`), `toric3d` (k = 3) and `toric_layers` (L independent 2D toric codes, n = 2L³, k = 2L).
-
-## Install
-
-```bash
-pip install -e ".[dev]"
-pytest                 # about 2 seconds; `pytest -m slow` adds small-size checks of the paper's numbers (15 s)
+```python
+box = fe.boundary_box("xcube", 16)
+draws = [np.random.default_rng(950016000 + i).random(len(box.free)) for i in range(48)]
+for p in (0.34, 0.3562, 0.37):
+    F, W = np.mean([box.measure(p, u) for u in draws], axis=0)
+    print(p, F, W, F - W)
 ```
 
-`python scripts/reproduce.py` recomputes the paper's main numbers (R vs L, the X-cube threshold, the jump of a, single-erasure drops, first loss vs half loss) at small sizes and prints them next to the published values, in about 5 minutes on 2 cores (`--workers` to change; one result by name, e.g. `python scripts/reproduce.py threshold`). Conventions: `hx` holds the X-type checks, whose restriction to the erased set counts constraints, so `k_lost` counts Z-type logical operators (the X-type count is `x_type_loss`); check matrices have one row per check and one column per qubit; `code.qubit_pos` gives qubit coordinates, since qubits and checks are relabelled for fast elimination.
+Each test coupling must be absent. Divide each count by the expected number of absent couplings in the central cube, $(1-p)$ times the number of central sites. An individual estimate can exceed one. The gap measures how often fixing the surface freezes a product that could fluctuate with a free surface.
+
+## Data guide
+
+All files below are in `figures/`. Load archives with `numpy.load` using its default pickle-free mode.
+
+- `fig1.npz` contains three event sequences per model at $L=64$. The inset illustrates two zero-loss layer orders and one single-loss order. The full `layers_all` array gives 156, 41 and 3 orders with zero, one and two losses in the next 40 erasures. The `*_widths` columns are size, mean inverse rate and its standard error (NaN when unavailable). For `joined` the first column is physical qubit count.
+- `fig2.npz` contains centered profiles, two illustrated traces and 122 consecutive values of $A$ per cascade sample. The largest selected drop lies between indices 60 and 61. The X-cube trace uses 4,000 probes. The cascade statistics use exact values.
+- `fig3.npz` contains scan rows with side, probability, sample count, means of $F$, $W$ and their gap, then their standard errors. The per-model arrays give side, mean gap and standard error.
+- `figS1.npz` gives size, mean first-to-half gap in erased fraction, standard error, rescaled gap and $n/k$.
+- `entropy.csv` records the first Z loss and the entropy immediately before it for 32 X-cube orders at $L=24$. The median remaining fraction is 3.95%.
 
 ## References
 

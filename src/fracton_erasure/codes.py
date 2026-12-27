@@ -10,7 +10,7 @@ Conventions:
       elimination compared with a raster order. This only relabels them: always use ``code.qubit_pos`` and
       ``code.x_check_pos`` for geometry.
     * For erasure, ``hx`` is the matrix whose restriction to the erased set counts constraints (Eq. (1) of the
-      paper): Z-type logical operators are the Z-strings that commute with every row of ``hx``.
+      paper): Z-cycles commute with every X check. Logical classes are cycles modulo Z stabilizers.
 """
 
 from __future__ import annotations
@@ -205,7 +205,7 @@ def xcube(L: int) -> CSSCode:
 
 
 def checkerboard(L: int) -> CSSCode:
-    """Checkerboard code (Vijay, Haah, Fu, arXiv:1505.02576): qubits on the n = L^3 vertices, L even.
+    """Checkerboard code (Vijay, Haah, Fu, arXiv:1603.04442, Table I and App. B): n = L^3 vertex qubits, L even.
 
     On every cube with x + y + z even, one X-check and one Z-check on its eight corners, so ``hx`` = ``hz``
     (self-dual). k = 6L - 6 (Shirley, Slagle, Chen, arXiv:1806.08633, Eq. (3)).
@@ -235,10 +235,12 @@ def haah_k(L: int) -> int:
 def haah(L: int) -> CSSCode:
     """Haah's cubic code 1 (Haah, arXiv:1101.1962): two qubits per site, n = 2L^3; one X- and one Z-check per cube.
 
-    Polynomial form (Haah, arXiv:1204.1063, Eq. (1.1)): the Z-check at r acts on qubit 1 at r + {0, x, y, z} and on
-    qubit 2 at r + {0, x+y, y+z, z+x}; the X-check is its spatial inversion with the two qubits exchanged, anchored
-    at r + (1, 1, 1) so both checks sit on the same cube. k is given by :func:`haah_k` (4L - 2 at L = 2^m).
-    It is self-dual up to this inversion.
+    Here the Z-check at r acts on qubit 1 at r + {0, x, y, z} and on qubit 2 at r + {0, x+y, y+z, z+x}; the X-check
+    is its spatial inversion with the two qubits exchanged, anchored at r + (1, 1, 1) so both checks sit on the
+    same cube. In Haah's convention (arXiv:1101.1962, Table I; polynomial form in arXiv:1204.1063, Example 7) the
+    r + {0, x, y, z} term is X-type, so this builder is Haah's code with X and Z exchanged. That exchange is the
+    code's own X-Z duality (inversion with the two qubits swapped), so k and all erasure statistics are unchanged.
+    k is given by :func:`haah_k` (4L - 2 at L = 2^m).
     """
 
     def q(x: int, y: int, z: int, which: int) -> int:
@@ -257,7 +259,7 @@ def haah(L: int) -> CSSCode:
 
 
 def toric3d(L: int) -> CSSCode:
-    """3D toric code (Dennis, Kitaev, Landahl, Preskill, arXiv:quant-ph/0110143): qubits on the n = 3L^3 edges.
+    """3D toric code (Castelnovo, Chamon, arXiv:0804.3591, Eqs. (2.1)-(2.4)): qubits on the n = 3L^3 edges.
 
     Here ``hx`` holds the vertex stars (X on the 6 edges at a vertex, L^3 checks) and ``hz`` the plaquettes
     (Z on 4 edges, 3L^3 checks), so Z-type logical operators are non-contractible loops of edges and erasure

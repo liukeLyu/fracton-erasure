@@ -1,6 +1,6 @@
 """X-cube vs a stack of toric-code layers: collective vs gradual loss of logical qubits under erasure.
 
-Runs in a few seconds. Prints the ramp R (erased qubits per lost logical qubit in the middle of the loss) for each
+Runs in a few seconds. Prints the rate r (logical qubits lost per erasure in the middle of the loss) for each
 code at two sizes, and plots one sample curve k_lost/k vs erased fraction for each code (saved as
 examples/quickstart.pdf).
 """
@@ -14,21 +14,21 @@ import numpy as np
 from fracton_erasure import ramp, random_loss_curve, toric_layers, xcube
 
 
-def mean_ramp(build: object, L: int, samples: int, seed: int) -> tuple[float, float]:
-    """Mean and standard error of R over random erasure orders."""
+def mean_rate(build: object, L: int, samples: int, seed: int) -> tuple[float, float]:
+    """Mean and standard error of r over random erasure orders."""
     code = build(L)
     rng = np.random.default_rng(seed)
     rs = np.array([ramp(random_loss_curve(code, rng))[0] for _ in range(samples)])
-    return float(rs.mean()), float(rs.std(ddof=1) / np.sqrt(samples))
+    return float(1 / rs.mean()), float(rs.std(ddof=1) / np.sqrt(samples) / rs.mean()**2)
 
 
 def main() -> None:
-    print("R = erased qubits per lost logical qubit (between 1/4 and 3/4 of k lost)")
+    print("r = logical qubits lost per erasure (between 1/4 and 3/4 of k lost)")
     for label, build in (("X-cube", xcube), ("toric-code layers", toric_layers)):
         for L in (6, 10):
-            m, se = mean_ramp(build, L, samples=40, seed=L)
-            print(f"  {label:18s} L = {L:2d}:  R = {m:5.2f} +- {se:.2f}")
-    print("X-cube: R stays near 2 as L grows (collective loss). Layers: R grows with L (one layer at a time).")
+            m, se = mean_rate(build, L, samples=40, seed=L)
+            print(f"  {label:18s} L = {L:2d}:  r = {m:.4f} +- {se:.4f}")
+    print("X-cube: r stays near 0.46 as L grows (collective loss). Layers: r falls with L (one layer at a time).")
 
     import matplotlib
 

@@ -1,8 +1,8 @@
-"""Exact conditional rate A(E): the fraction of clean qubits whose erasure would add a new constraint.
+"""Exact fluctuating fraction A(E): the fraction of clean qubits whose erasure would add a new constraint.
 
 Given an erased set E, a clean qubit q has a_q = 1 if its column h_q of H_X is outside the span of the columns of
 H_X|_E. The conditional rate is A(E) = #{clean q : a_q = 1} / |E^c|, the expectation of the next a given E.
-Averaged rates cannot tell a jump of A from a sharp crossover; A in single samples can.
+This is the mean ground-state variance of the corresponding spin products on clean qubits.
 
 Method. Keep a basis y_1, y_2, ... of the left kernel of H_X|_E, i.e. of the vectors y over the X-checks with
 y . h_e = 0 for every erased e. (In the spin language of the paper these are the spin flips that leave every
@@ -104,7 +104,7 @@ class KernelTracker:
         return 1
 
     def rate(self) -> float:
-        """Exact conditional rate A(E) = fraction of clean qubits with a_q = 1."""
+        """Exact fluctuating fraction A(E) = fraction of clean qubits with a_q = 1."""
         clean = np.flatnonzero(self.clean)
         if clean.size == 0:
             return 0.0
@@ -161,3 +161,23 @@ def conditional_rate_curve(
 def single_erasure_drops(rates: NDArray[np.float64]) -> NDArray[np.float64]:
     """Drop of A caused by each single erasure: A(E_N) - A(E_{N+1})."""
     return rates[:-1] - rates[1:]
+
+
+def cascade_shares(rates: NDArray[np.float64], search: slice = slice(None)) -> NDArray[np.float64]:
+    """Four largest single-erasure drops in time order, divided by the local jump (Fig. 2b).
+
+    Search a contiguous interval of A(E_N) for the largest drop. Supply at least
+    60 extra steps on either side of that drop for the two plateau estimates.
+    """
+    start, stop, step = search.indices(len(rates))
+    if step != 1 or stop - start < 2:
+        raise ValueError("Expected a contiguous search interval with at least two values")
+    j = start + int(np.argmax(single_erasure_drops(rates[search])))
+    if j < 60 or j + 62 > len(rates):
+        raise ValueError("Insufficient data around the largest drop")
+    jump = np.median(rates[j - 60 : j - 15]) - np.median(rates[j + 16 : j + 62])
+    if jump <= 0:
+        raise ValueError("No positive local jump")
+    drops = single_erasure_drops(rates[j - 60 : j + 62])
+    indices = np.sort(np.argsort(drops)[-4:])
+    return drops[indices] / jump

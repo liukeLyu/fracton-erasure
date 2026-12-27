@@ -5,8 +5,7 @@ For a CSS code and a set E of erased qubits, the number of independent Z-type lo
 
     k_lost(E) = |E| - rank H_X|_E - rank H_Z + rank H_Z|_{E^c},                                   (1)
 
-where H|_E keeps the columns of H in E. Optimal (maximum-likelihood) decoding cannot recover these logical
-qubits, and recovers every other Z-type one.
+where H|_E keeps the columns of H in E. The X sector is counted separately.
 
 Erasing the qubits one at a time in a fixed order gives nested sets E_N (the first N qubits of the order). One
 Gaussian elimination over the order gives ``rank H_X|_{E_N}`` for every N, and one over the reversed order gives
@@ -98,10 +97,10 @@ def loss_points(k_lost: NDArray[np.integer], k: int, fractions: Sequence[float])
 
 
 def ramp(curve: LossCurve) -> tuple[float, float]:
-    """R and W of Eq. (ramp) of the paper for one sample.
+    """Legacy inverse rate and window for one sample (1/r and delta p in Eq. 2).
 
     R = (N_{3/4} - N_{1/4}) / (k/2) is the number of erased qubits per lost logical qubit in the middle of the
-    loss (R >= 1), and W = (N_{3/4} - N_{1/4}) / n is the loss window in erased fraction.
+    loss, and W = (N_{3/4} - N_{1/4}) / n is the loss window in erased fraction.
 
     Returns:
         (R, W).
@@ -138,7 +137,7 @@ def x_type_loss(code: CSSCode, curve_of_complement: LossCurve) -> NDArray[np.int
 
 
 def rate_step(curves: Sequence[LossCurve], delta: float, center_fraction: float = 0.1) -> tuple[float, float, float]:
-    """Drop of the rate a where the loss window opens: the window gap of the paper's Sec. "The step in a".
+    """Drop of the rate a where the loss window opens (Supplemental Material).
 
     Each sample is centred on its own N_{f} with f = ``center_fraction`` (a loss event, not a feature of a). The
     gap is mean(a) over erased qubits [x0 - 2 delta, x0 - delta) minus mean(a) over [x0 + delta, x0 + 2 delta),
@@ -180,3 +179,22 @@ def rate_step(curves: Sequence[LossCurve], delta: float, center_fraction: float 
     after = np.nanmean(prof[:, i0 + d : i0 + 2 * d], axis=1)
     g = before - after
     return float(np.nanmean(g)), float(np.nanstd(g) / np.sqrt(np.isfinite(g).sum())), float(x0)
+
+
+def loss_rate(curves: Sequence[LossCurve]) -> float:
+    """Eq. (2) using the mean interquartile width at fixed n and k."""
+    if not curves or len({(c.n, c.k) for c in curves}) != 1 or curves[0].k < 2:
+        raise ValueError("Expected samples at fixed n and k with k >= 2")
+    return 1.0 / float(np.mean([ramp(c)[0] for c in curves]))
+
+
+def first_loss_gap(code: CSSCode, curve: LossCurve) -> float:
+    """Gap in units of k/n. Either sector can reach each milestone first."""
+    x = x_type_loss(code, loss_curve(code, curve.order[::-1]))
+    first, half = np.searchsorted(np.maximum(x, curve.k_lost), [1, (curve.k + 1) // 2])
+    return float(half - first) / curve.k
+
+
+def entropy_bits(code: CSSCode, curve: LossCurve) -> NDArray[np.int64]:
+    """Ground-state entropy in bits at N = 0,...,n, including redundant check spins."""
+    return code.hx.shape[0] - np.r_[0, np.cumsum(curve.a, dtype=np.int64)]
