@@ -163,8 +163,20 @@ def single_erasure_drops(rates: NDArray[np.float64]) -> NDArray[np.float64]:
     return rates[:-1] - rates[1:]
 
 
+def cascade_drops(rates: NDArray[np.float64], search: slice = slice(None)) -> NDArray[np.float64]:
+    """Table S2. Four largest decreases in A within 60 steps of the maximum, in time order."""
+    start, stop, step = search.indices(len(rates))
+    if step != 1 or stop - start < 2:
+        raise ValueError("Expected a contiguous search interval with at least two values")
+    j = start + int(np.argmax(single_erasure_drops(rates[search])))
+    if j < 60 or j + 62 > len(rates):
+        raise ValueError("Insufficient data around the largest drop")
+    drops = single_erasure_drops(rates[j - 60 : j + 62])
+    return drops[np.sort(np.argsort(drops)[-4:])]
+
+
 def cascade_shares(rates: NDArray[np.float64], search: slice = slice(None)) -> NDArray[np.float64]:
-    """Four largest single-erasure drops in time order, divided by the local jump (Fig. 2b).
+    """Four largest single-erasure drops in time order, divided by the local jump (legacy statistic).
 
     Search a contiguous interval of A(E_N) for the largest drop. Supply at least
     60 extra steps on either side of that drop for the two plateau estimates.

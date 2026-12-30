@@ -1,6 +1,6 @@
 # fracton-erasure
 
-Companion to *Fracton memories lose their logical qubits collectively under erasure*.
+Companion to *Collective loss of quantum information under erasure in fracton phases*.
 
 How many more physical qubits must disappear before a memory loses its next logical qubit? Near half-loss at $L=64$, the X-cube loses roughly one logical qubit every two erasures. A stack of independent toric codes needs about 177 erasures per loss. This repository connects those rates to the freezing of spin products in the dual classical models.
 
@@ -13,7 +13,7 @@ python -m pip install -e ".[dev]"
 python figures/plot.py
 ```
 
-This writes `fig1.pdf`, `fig2.pdf`, `fig3.pdf` and `figS1.pdf` under `figures/`. The manuscript used Matplotlib 3.10.8. Other releases can change font metrics. All plot inputs are included as numeric NumPy arrays. The plotter recomputes the cascade statistics from individual samples.
+This writes `fig1.pdf`, `fig2.pdf`, `fig3.pdf` and `figS1.pdf` under `figures/`. The manuscript used Matplotlib 3.10.8. Other releases can change font metrics. The repository contains the numerical inputs for all four plots. The plots use precomputed data, including the rates in panel 1(b). The plotter recomputes Table S2 from individual samples.
 
 ## Run a fresh simulation
 
@@ -46,7 +46,7 @@ The default driver uses 16 samples per measurement at small sizes. Widths, entro
 |---|---|---|
 | Fig. 1 and Table S1 | `rate`, `cnot` | $r=(k/2)/\langle N_{3/4}-N_{1/4}\rangle$ at fixed size. CNOT circuits of depths 2 and 4 couple adjacent layers. |
 | Half-loss point | `threshold` | Interpolate the crossing of the sample-averaged loss curve. |
-| Fig. 2 and supplement | `rate_jump`, `cascade` | The jump estimator centers on 10% loss. Panel (a) displays profiles centered on half-loss. Panel (b) orders the four largest local drops by time and divides by the plateau difference. |
+| Fig. 2 and supplement | `rate_jump`, `cascade` | The jump estimator and panel (a) both align samples at half-loss. Panel (b) shows individual drops. Panel (c) compares logical retention and normalized entropy for the same X-cube sample. |
 | Dual entropy | `entropy` | Number of X checks minus rank on the erased columns, in bits. |
 | Fig. 3 | `boundary` | Measure the free and fixed probabilities on the same open box at the threshold. |
 | Fig. S1 | `first_loss` | Take the earlier sector separately at first loss and half-loss. Report the gap in units of $k/n$. |
@@ -73,10 +73,12 @@ Each test coupling must be absent. Divide each count by the expected number of a
 
 All files below are in `figures/`. Load archives with `numpy.load` using its default pickle-free mode.
 
-- `fig1.npz` contains three event sequences per model at $L=64$. The inset illustrates two zero-loss layer orders and one single-loss order. The full `layers_all` array gives 156, 41 and 3 orders with zero, one and two losses in the next 40 erasures. The `*_widths` columns are size, mean inverse rate and its standard error (NaN when unavailable). For `joined` the first column is physical qubit count.
-- `fig2.npz` contains centered profiles, two illustrated traces and 122 consecutive values of $A$ per cascade sample. The largest selected drop lies between indices 60 and 61. The X-cube trace uses 4,000 probes. The cascade statistics use exact values.
+- `fig1.npz` contains three event sequences per model at $L=64$. The lattice sketch is schematic. The inset illustrates two zero-loss layer orders and one single-loss order. The full `layers_all` array gives 156, 41 and 3 orders with zero, one and two losses in the next 40 erasures. The `*_widths` columns are size, mean inverse rate and its standard error (NaN when unavailable). For `joined` the first column is physical qubit count.
+- `fig2.npz` contains centered profiles, two illustrated traces and 122 consecutive values of $A$ per cascade sample. The largest selected drop lies between indices 60 and 61. The X-cube trace uses 4,000 probes. The arrays `xcube_bits` and `xcube_lost` give exact entropy and cumulative Z loss for that same order (seed 711032000, qubits enumerated by z, y, x, direction). These older windows remain available for comparison.
+- `table_s2.npz` contains the exact 122-point windows used for Table S2 (X-cube L=64, checkerboard L=24, Haah L=16). The plotter reports the four largest single-erasure drops in A in time order, taking the median across samples for each position.
 - `fig3.npz` contains scan rows with side, probability, sample count, means of $F$, $W$ and their gap, then their standard errors. The per-model arrays give side, mean gap and standard error.
 - `figS1.npz` gives size, mean first-to-half gap in erased fraction, standard error, rescaled gap and $n/k$.
+- `entropy_L64.csv` gives the first Z loss and the entropy just before it for all 100 X-cube orders at $L=64$. The median remaining fraction is 1.18%.
 - `entropy.csv` records the first Z loss and the entropy immediately before it for 32 X-cube orders at $L=24$. The median remaining fraction is 3.95%.
 
 ## References
@@ -95,4 +97,4 @@ All files below are in `figures/`. Load archives with `numpy.load` using its def
 
 ## Citing
 
-If you use this code, please cite the accompanying paper, *Fracton memories lose their logical qubits collectively under erasure* (in preparation).
+If you use this code, please cite the accompanying paper, *Collective loss of quantum information under erasure in fracton phases* (in preparation).

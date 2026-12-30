@@ -1,7 +1,14 @@
 """Exact erasure of CSS codes: how many logical qubits are lost, and how fast, as qubits are erased one by one."""
 
 from .codes import CODES, CSSCode, checkerboard, haah, haah_k, toric3d, toric_layers, xcube
-from .conditional import KernelTracker, cascade_shares, conditional_rate, conditional_rate_curve, single_erasure_drops
+from .conditional import (
+    KernelTracker,
+    cascade_drops,
+    cascade_shares,
+    conditional_rate,
+    conditional_rate_curve,
+    single_erasure_drops,
+)
 from .controls import BoundaryBox, boundary_box, cnot_layers
 from .erasure import (
     LossCurve,
@@ -20,6 +27,7 @@ from .erasure import (
 from .gf2 import columns_as_ints, prefix_ranks, rank, rank_dense
 
 __all__ = [
+    "cascade_drops",
     "cascade_shares",
     "BoundaryBox",
     "boundary_box",

@@ -136,49 +136,41 @@ def x_type_loss(code: CSSCode, curve_of_complement: LossCurve) -> NDArray[np.int
     return c.k - c.k_lost[::-1]
 
 
-def rate_step(curves: Sequence[LossCurve], delta: float, center_fraction: float = 0.1) -> tuple[float, float, float]:
-    """Drop of the rate a where the loss window opens (Supplemental Material).
+def rate_step(curves: Sequence[LossCurve], delta: float, center_fraction: float = 0.5) -> tuple[float, float, float]:
+    """Return drop, standard error and fitted offset in erasures (S4).
 
-    Each sample is centred on its own N_{f} with f = ``center_fraction`` (a loss event, not a feature of a). The
-    gap is mean(a) over erased qubits [x0 - 2 delta, x0 - delta) minus mean(a) over [x0 + delta, x0 + 2 delta),
-    with x0 the midpoint of the steepest descent of the sample-averaged, centred profile of a, located by fitting
-    an error-function step. The paper uses delta = 0.5 n / L^2 erased qubits.
-
-    Returns:
-        (gap, standard error over samples, x0).
+    Align at half-loss. Fit the preceding profile without the forced loss event.
+    Keep both windows entirely within the profile, including for checkerboard.
     """
     from scipy.optimize import curve_fit
     from scipy.special import erf
 
-    n = curves[0].n
-    half = int(max(4 * delta, 1)) + 1
+    d = int(round(delta))
+    if not curves or d < 1:
+        raise ValueError("Need curves and positive window width")
     rows = []
     for c in curves:
-        (c0,) = loss_points(c.k_lost, c.k, [center_fraction])
-        idx = np.arange(c0 - half, c0 + half)
-        ok = (idx >= 0) & (idx < n)
-        row = np.full(2 * half, np.nan)
-        row[ok] = c.a[idx[ok]]
-        rows.append(row)
-    prof = np.array(rows)
-    x = np.arange(-half, half, dtype=float)
-    mean = np.nanmean(prof, axis=0)
+        (stop,) = loss_points(c.k_lost, c.k, [center_fraction])
+        if stop < 10 * d:
+            raise ValueError("Insufficient data before the alignment point")
+        rows.append(c.a[stop - 10 * d : stop])
+    profile = np.asarray(rows)
+    y = profile.mean(axis=0)[:-1]
+    x = np.arange(-10 * d, -1) + 0.5
 
-    def step(t: NDArray[np.float64], hi: float, lo: float, t0: float, w: float) -> NDArray[np.float64]:
-        return lo + 0.5 * (hi - lo) * (1 - erf((t - t0) / (abs(w) + 1e-9)))
+    def step(t: NDArray[np.float64], hi: float, lo: float, mid: float, width: float) -> NDArray[np.float64]:
+        return lo + 0.5 * (hi - lo) * (1 - erf((t - mid) / width))
 
-    try:
-        (_, _, x0, _), _ = curve_fit(
-            step, x, mean, p0=(mean[: half // 2].mean(), mean[-half // 2 :].mean(), 0.0, delta / 2), maxfev=20000
-        )
-    except RuntimeError:
-        x0 = 0.0
-    d = int(round(delta))
-    i0 = int(round(x0)) + half
-    before = np.nanmean(prof[:, max(i0 - 2 * d, 0) : max(i0 - d, 1)], axis=1)
-    after = np.nanmean(prof[:, i0 + d : i0 + 2 * d], axis=1)
-    g = before - after
-    return float(np.nanmean(g)), float(np.nanstd(g) / np.sqrt(np.isfinite(g).sum())), float(x0)
+    guess = np.argmax(np.convolve(y, np.r_[-np.ones(d), np.ones(d)], "valid")) + d
+    fit, _ = curve_fit(
+        step, x, y,
+        p0=[y[:d].mean(), y[-d:].mean(), np.clip(guess - 10 * d, -8 * d, -2 * d), d / 2],
+        bounds=([0, 0, -8 * d, 0.1], [1, 1, -2 * d, 10 * d]),
+        maxfev=20000,
+    )
+    j = 10 * d + round(fit[2])
+    gap = profile[:, j - 2 * d : j - d].mean(1) - profile[:, j + d : j + 2 * d].mean(1)
+    return float(gap.mean()), float(gap.std() / np.sqrt(len(gap))), float(fit[2])
 
 
 def loss_rate(curves: Sequence[LossCurve]) -> float:

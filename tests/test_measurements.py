@@ -50,6 +50,20 @@ def test_cascade_keeps_time_order():
         fe.cascade_shares(rates[:90])
 
 
+def test_table_s2():
+    expected = {
+        "xcube": (48, [0.029, 0.058, 0.115, 0.230]),
+        "checkerboard": (400, [0.055, 0.109, 0.218, 0.435]),
+        "haah": (400, [0.056, 0.113, 0.225, 0.451]),
+    }
+    with np.load(Path(__file__).parents[1] / "figures" / "table_s2.npz") as data:
+        for code, (count, medians) in expected.items():
+            drops = np.array([fe.cascade_drops(row) for row in data[code]])
+            assert drops.shape == (count, 4)
+            assert np.all(np.diff(drops, axis=1) > 0)
+            np.testing.assert_allclose(np.median(drops, axis=0), medians, atol=0.0005)
+
+
 def test_archived_cascades():
     with np.load(Path(__file__).parents[1] / "figures" / "fig2.npz") as data:
         for name, expected in [("xcube", 199), ("checkerboard", 393), ("haah", 400)]:

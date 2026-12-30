@@ -41,10 +41,10 @@ def sample(task):
     if result == "cascade":
         if name == "xcube":
             center = fe.loss_points(curve.k_lost, curve.k, [0.1])[0]
-            return fe.cascade_shares(fe.conditional_rate_curve(code, curve.order, center - 300, center + 300))
-        # Use the middle half of the order, with margins for the plateau estimates.
+            return fe.cascade_drops(fe.conditional_rate_curve(code, curve.order, center - 300, center + 300))
+        # Use the middle half of the order, with margins for the four drops.
         a = fe.conditional_rate_curve(code, curve.order, 0, curve.n - 1)
-        return fe.cascade_shares(a, slice(curve.n // 4, 3 * curve.n // 4))
+        return fe.cascade_drops(a, slice(curve.n // 4, 3 * curve.n // 4))
     return curve
 
 
@@ -58,7 +58,7 @@ def report(result, L, rows):
         return f"jump in a = {gap:.4f} +/- {se:.4f}"
     if result == "cascade":
         ordered = np.all(np.diff(rows, axis=1) > 0, axis=1).sum()
-        return f"median shares {np.median(rows, axis=0).round(3)}, increasing in {ordered}/{len(rows)}"
+        return f"median drops in A {np.median(rows, axis=0).round(3)}, increasing in {ordered}/{len(rows)}"
     if result == "entropy":
         return f"median entropy remaining before first Z loss = {np.median(rows):.2%}"
     if result == "first_loss":
